@@ -5,12 +5,12 @@ from __future__ import annotations
 import os
 
 from PySide6.QtCore import QStringListModel, Qt, QTimer
-from PySide6.QtGui import QAction, QFont, QKeySequence, QTextCharFormat, QTextListFormat
+from PySide6.QtGui import QAction, QFont, QKeySequence, QTextCharFormat, QTextCursor, QTextListFormat
 from PySide6.QtWidgets import (QApplication, QComboBox, QCompleter, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QTextEdit,
                                QToolBar, QVBoxLayout, QWidget)
 
-from . import config, gmail
+from . import cia, config, gmail
 from .trabalho import Trabalho
 
 LIMITE_ANEXOS = 25 * 1024 * 1024  # limite do Gmail
@@ -102,6 +102,11 @@ class Composicao(QWidget):
         a = QAction("Anexar arquivo", self)
         a.triggered.connect(self._escolher_arquivos)
         barra.addAction(a)
+        self.acao_cia = QAction("Formalizar com a CIA", self)
+        self.acao_cia.setToolTip("Reescreve o texto (ou só o trecho selecionado) em linguagem formal, usando a CIA. "
+                                 "Ctrl+Z desfaz.")
+        self.acao_cia.triggered.connect(self.formalizar)
+        barra.addAction(self.acao_cia)
 
         self.faixa_anexos = QHBoxLayout()
         self.faixa_anexos.setContentsMargins(0, 0, 0, 0)
@@ -186,6 +191,54 @@ class Composicao(QWidget):
         c.insertHtml(f'<a href="{url}">{texto}</a>&nbsp;')
 
     # -- anexos
+    # -- CIA
+    def formalizar(self):
+        cursor = self.editor.textCursor()
+        so_selecao = cursor.hasSelection()
+        texto = (cursor.selection().toPlainText() if so_selecao else self.editor.toPlainText()).replace("\u2029", "\n").strip()
+        if not texto:
+            QMessageBox.information(self, "Formalizar com a CIA", "Escreva o texto da mensagem primeiro.")
+            return
+        k = cia.chave()
+        if not k:
+            k, ok = QInputDialog.getText(self, "Chave da CIA", "Cole a chave da API da CIA (fica guardada neste computador):",
+                                         QLineEdit.Password)
+            if not ok or not k.strip():
+                return
+            cia.salvar_chave(k)
+        self.acao_cia.setEnabled(False)
+        self.status.setText("A CIA está formalizando o texto, aguarde…")
+        if so_selecao:
+            inicio, fim = cursor.selectionStart(), cursor.selectionEnd()
+        else:
+            inicio, fim = 0, self.editor.document().characterCount() - 1
+        self.trabalho.rodar(lambda: cia.formalizar(texto, k),
+                            lambda novo: self._formalizado(novo, inicio, fim, texto),
+                            self._falha_cia)
+
+    def _formalizado(self, novo: str, inicio: int, fim: int, original: str):
+        self.acao_cia.setEnabled(True)
+        self.status.setText("")
+        atual = self.editor.textCursor()
+        atual.setPosition(inicio)
+        atual.setPosition(min(fim, self.editor.document().characterCount() - 1), QTextCursor.KeepAnchor)
+        if atual.selection().toPlainText().replace("\u2029", "\n").strip() != original:
+            QMessageBox.information(self, "Formalizar com a CIA",
+                                    "O texto mudou enquanto a CIA trabalhava, então não troquei nada.\n\n" + novo)
+
+            return
+        atual.beginEditBlock()
+        atual.insertText(novo)
+        atual.endEditBlock()
+        self.status.setText("Texto formalizado pela CIA. Confira antes de enviar (Ctrl+Z desfaz).")
+
+    def _falha_cia(self, e):
+        self.acao_cia.setEnabled(True)
+        self.status.setText("")
+        if isinstance(e, cia.CiaErro) and "chave" in str(e).lower() and "recusou" in str(e).lower():
+            cia.salvar_chave("")  # chave errada: pede de novo no próximo clique
+        QMessageBox.warning(self, "Formalizar com a CIA", str(e))
+
     def _escolher_arquivos(self):
         caminhos, _ = QFileDialog.getOpenFileNames(self, "Anexar arquivos")
         self._adicionar_arquivos(caminhos)

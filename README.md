@@ -31,6 +31,10 @@ pip install -r requirements.txt
 python main.py
 ```
 
+## Formalizar com a CIA
+
+Na janela de nova mensagem, o botão **Formalizar com a CIA** reescreve o texto em linguagem formal usando a CIA, a IA local do escritório (`/cia/api/v1/chat.php`). Se houver trecho selecionado, só ele é trocado; senão, o texto todo. Ctrl+Z desfaz. Na primeira vez o programa pede a chave da API da CIA e a guarda neste computador (chaveiro do sistema, se o pacote `keyring` existir). O texto vai para o servidor da CIA, do próprio escritório; nada vai para serviço de terceiros. Endereço padrão: `https://rodrigonchagas.adv.br/cia`.
+
 ## Atualização
 
 O programa procura versão nova sozinho ao abrir (no máximo a cada 12 horas) e pergunta "Atualizar agora?".
