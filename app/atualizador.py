@@ -58,9 +58,16 @@ def pasta_instalacao() -> Path:
     return Path(sys.executable).resolve().parent if congelado() else Path(__file__).resolve().parent.parent
 
 
+def instalado_por_instalador() -> bool:
+    """O Inno Setup deixa o unins000.exe ao lado do programa; a versão portátil (zip) não tem."""
+    return congelado() and sys.platform.startswith("win") and (pasta_instalacao() / "unins000.exe").exists()
+
+
 def _sufixo_do_pacote() -> str:
-    # programa empacotado no Windows = zip; o resto roda pelo código-fonte = tar.gz
-    return "-Windows.zip" if congelado() and sys.platform.startswith("win") else "-Linux.tar.gz"
+    # Windows instalado = Setup.exe; Windows portátil (zip) = zip; o resto roda pelo código-fonte = tar.gz
+    if congelado() and sys.platform.startswith("win"):
+        return "-Setup.exe" if instalado_por_instalador() else "-Windows.zip"
+    return "-Linux.tar.gz"
 
 
 def _get(url: str, timeout: int = 20) -> bytes:
@@ -164,6 +171,12 @@ def aplicar(pacote: Path, instalacao: Path | None = None, *, rodar_pip: bool = T
     """
     instalacao = (instalacao or pasta_instalacao()).resolve()
     temp = pacote.parent
+    if pacote.name.lower().endswith("-setup.exe"):
+        # O instalador espera este programa fechar (EMAILWAITPID), atualiza por cima e reabre o Email.
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+        subprocess.Popen([str(pacote), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS",
+                          f"/EMAILWAITPID={os.getpid()}"], creationflags=flags, close_fds=True)
+        return None
     raiz = _extrair(pacote, temp / "novo")
     if not os.access(instalacao, os.W_OK):
         raise ErroAtualizacao(f"Sem permissão para gravar em {instalacao}. Instale o programa numa pasta sua "

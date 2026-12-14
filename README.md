@@ -7,8 +7,11 @@ Downloads prontos: https://rodsoft.com.br/downloads.php e https://github.com/nih
 
 ## Instalar
 
-**Windows:** baixe `Email-<versão>-Windows.zip`, extraia numa pasta sua (por exemplo `C:\Users\você\Email`) e abra `Email.exe`.
-Não precisa de Python.
+**Windows:** baixe `Email-<versão>-Setup.exe`, abra e clique em Avançar, Avançar, Concluir. Instala só para o seu usuário
+(não pede senha de administrador), cria o atalho no menu Iniciar e, se quiser, na área de trabalho, e aparece em
+Configurações, Aplicativos para desinstalar. Não precisa de Python.
+Se o Windows avisar sobre programa desconhecido, clique em Mais informações e depois em Executar assim mesmo (o instalador ainda não é assinado).
+Também há a versão portátil, `Email-<versão>-Windows.zip`: extraia numa pasta sua e abra `Email.exe`.
 
 **Linux:** baixe `Email-<versão>-Linux.tar.gz`, extraia e rode o instalador:
 
@@ -35,7 +38,8 @@ Para procurar na hora: menu **Ajuda, Verificar atualizações**. A opção de pr
 
 As versões saem em [Releases](https://github.com/nihause/email/releases). O programa baixa o pacote do seu sistema,
 confere o SHA-256 e só então instala por cima, preservando contas e contatos (que ficam fora da pasta do programa).
-No Windows ele fecha, copia os arquivos e abre de novo. Por isso o programa deve estar numa pasta onde você pode gravar.
+No Windows instalado, ele roda o próprio instalador em modo silencioso, que espera o programa fechar, atualiza e abre de novo.
+Na versão portátil (zip) ele copia os arquivos por cima da pasta, que precisa ser gravável.
 
 ## Conectar uma conta Gmail
 
@@ -79,8 +83,9 @@ Com `pip install keyring` a senha vai para o chaveiro do sistema e sai do arquiv
 ```
 python -m unittest discover -s tests      # testes, sem rede, com um servidor IMAP de mentira
 python tools/gerar_icone.py               # refaz os ícones
-python tools/empacotar.py                 # gera pacotes/<versão>/ (Windows zip, Linux tar.gz, SHA256SUMS.txt)
+python tools/empacotar.py                 # gera pacotes/<versão>/ (Setup.exe, zip portátil, Linux tar.gz, SHA256SUMS.txt)
 ```
 
+O instalador do Windows usa o Inno Setup 6 (`instalador/email.iss`; `winget install JRSoftware.InnoSetup`).
 Para lançar uma versão: aumente `VERSAO` em `app/versao.py`, rode `tools/empacotar.py` e publique uma release no GitHub
-com a tag `v<versão>` anexando os dois pacotes e o `SHA256SUMS.txt`. É isso que os programas instalados enxergam.
+com a tag `v<versão>` anexando os três pacotes e o `SHA256SUMS.txt`. É isso que os programas instalados enxergam.

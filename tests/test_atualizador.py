@@ -43,6 +43,13 @@ class Versoes(unittest.TestCase):
         self.assertIsNone(atualizador.escolher(rel, "1.1.0", "-Linux.tar.gz"))
         self.assertIsNone(atualizador.escolher(rel, "1.2.0", "-Linux.tar.gz"))
 
+    def test_escolhe_o_instalador_no_windows_instalado(self):
+        rel = {"tag_name": "v1.1.0", "assets": [
+            {"name": "Email-1.1.0-Setup.exe", "browser_download_url": "s", "size": 5, "digest": "sha256:" + "c" * 64},
+            {"name": "Email-1.1.0-Windows.zip", "browser_download_url": "z", "size": 5, "digest": "sha256:" + "d" * 64}]}
+        self.assertEqual(atualizador.escolher(rel, "1.0.0", "-Setup.exe").url, "s")
+        self.assertEqual(atualizador.escolher(rel, "1.0.0", "-Windows.zip").url, "z")
+
     def test_sem_pacote_ou_sem_soma(self):
         with self.assertRaises(atualizador.ErroAtualizacao):
             atualizador.escolher({"tag_name": "v2", "assets": []}, "1.0.0", "-Linux.tar.gz")
@@ -87,6 +94,21 @@ class Instalacao(unittest.TestCase):
         self.assertTrue((inst / "app" / "novo.py").exists())
         self.assertEqual((inst / "app" / "dados_do_usuario.txt").read_text(), "não pode sumir")
         self.assertEqual(cmd[-1], str(inst.resolve() / "main.py"))
+
+    def test_aplicar_instalador_roda_silencioso_e_passa_o_pid(self):
+        pasta = Path(tempfile.mkdtemp())
+        setup = pasta / "Email-1.0.1-Setup.exe"
+        setup.write_bytes(b"MZ")
+        chamadas = []
+        original = atualizador.subprocess.Popen
+        atualizador.subprocess.Popen = lambda cmd, **kw: chamadas.append(cmd)
+        try:
+            self.assertIsNone(atualizador.aplicar(setup, Path(tempfile.mkdtemp())))
+        finally:
+            atualizador.subprocess.Popen = original
+        self.assertEqual(chamadas[0][0], str(setup))
+        self.assertIn("/SILENT", chamadas[0])
+        self.assertIn(f"/EMAILWAITPID={os.getpid()}", chamadas[0])
 
     def test_pacote_com_caminho_fora_e_recusado(self):
         pasta = Path(tempfile.mkdtemp())
