@@ -290,7 +290,7 @@ class Composicao(QWidget):
         conta_id = self.de.currentData()
         conta = next(c for c in config.listar_contas() if c["id"] == conta_id)
         para, cc, cco = (gmail.lista_enderecos(c.text()) for c in (self.para, self.cc, self.cco))
-        html = self.editor.toHtml()
+        html = html_limpo(self.editor.document())
         texto = self.editor.toPlainText()
         msg = gmail.montar_mensagem(
             (conta.get("nome", ""), conta["email"]), para, cc, cco, self.assunto.text().strip(), html, texto,
@@ -407,6 +407,55 @@ class Composicao(QWidget):
         self.btn_enviar.setEnabled(True)
         self.status.setText("")
         QMessageBox.warning(self, "Erro", str(e))
+
+
+def html_limpo(doc) -> str:
+    """HTML simples e enxuto do texto digitado. O toHtml() do Qt traz DOCTYPE antigo, meta qrichtext e estilos
+    em pt em cada parágrafo, coisas que filtros de spam estranham e que fazem a mensagem parecer gerada por máquina."""
+    import html as _h
+    saida: list[str] = []
+    lista_aberta = ""
+    bloco = doc.begin()
+    while bloco.isValid():
+        partes: list[str] = []
+        it = bloco.begin()
+        while not it.atEnd():
+            frag = it.fragment()
+            if frag.isValid():
+                texto = _h.escape(frag.text().replace("\u2028", "\n")).replace("\n", "<br>")
+                f = frag.charFormat()
+                if texto.strip() or texto:
+                    if f.fontWeight() >= 700:
+                        texto = f"<b>{texto}</b>"
+                    if f.fontItalic():
+                        texto = f"<i>{texto}</i>"
+                    if f.fontUnderline() and not f.isAnchor():
+                        texto = f"<u>{texto}</u>"
+                    if f.isAnchor() and f.anchorHref():
+                        texto = f'<a href="{_h.escape(f.anchorHref(), quote=True)}">{texto}</a>'
+                partes.append(texto)
+            it += 1
+        conteudo = "".join(partes) or "<br>"
+        lista = bloco.textList()
+        if lista is not None:
+            marca = "ol" if lista.format().style() in (-4, -5, -6, -7, -8, -9, -10, -11, -12) else "ul"
+            if lista_aberta != marca:
+                if lista_aberta:
+                    saida.append(f"</{lista_aberta}>")
+                saida.append(f"<{marca}>")
+                lista_aberta = marca
+            saida.append(f"<li>{conteudo}</li>")
+        else:
+            if lista_aberta:
+                saida.append(f"</{lista_aberta}>")
+                lista_aberta = ""
+            saida.append(f"<div>{conteudo}</div>")
+        bloco = bloco.next()
+    if lista_aberta:
+        saida.append(f"</{lista_aberta}>")
+    corpo = "".join(saida)
+    return ('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
+            f'<div style="font-family:Arial,Helvetica,sans-serif;font-size:11pt">{corpo}</div></body></html>')
 
 
 def _tamanho(n: int) -> str:
