@@ -1,0 +1,3 @@
+PySide6>=6.6
+# opcional: guarda a senha de app no chaveiro do sistema em vez de arquivo
+# keyring
